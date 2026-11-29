@@ -98,6 +98,15 @@ if [ -f api/captacao.run ]; then
     systemctl start --no-block genio-captacao.service
   fi
 fi
+# (c3) gatilho dos gabaritos da GIV: conteúdo de api/giv_gabaritos.run mudou → baixa os PDFs que faltam (em segundo plano)
+if [ -f api/giv_gabaritos.run ] && [ -f /etc/systemd/system/genio-gabaritos.service ]; then
+  hg=$(sha256sum api/giv_gabaritos.run | cut -c1-16)
+  if [ "$(cat /var/lib/genio/giv_gabaritos.run.sha 2>/dev/null)" != "$hg" ]; then
+    echo "$hg" > /var/lib/genio/giv_gabaritos.run.sha
+    systemctl start --no-block genio-gabaritos.service
+    echo "gabaritos GIV: disparado $(date -Is)" >> /var/lib/genio/esteira.log
+  fi
+fi
 # (d) backup diário dos dados do servidor (estado, chaves, captação, kits): /var/backups/genio, guarda 14 dias
 hoje=$(date +%F)
 if [ ! -f /var/backups/genio/genio-$hoje.tar.gz ]; then

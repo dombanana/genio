@@ -1,0 +1,16 @@
+[Unit]
+Description=Gabaritos PDF da GIV para o servidor (uma vez por gatilho)
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/genio
+ExecStart=/usr/bin/python3 /opt/genio/api/giv_gabaritos.py
+User=genio
+Group=genio
+CacheDirectory=genio
+ReadWritePaths=/var/lib/genio /var/cache/genio
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+TimeoutStartSec=6h

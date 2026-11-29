@@ -17,7 +17,7 @@ Configuração por variáveis de ambiente (arquivo /etc/genio/env, só o root l�
   GENIO_CHAVE   (chave de publicação dos vendedores)
   GENIO_PORT    (porta local, padrão 8110)
 """
-import base64, hashlib, hmac, json, os, re, secrets, subprocess, sys, threading, time, unicodedata
+import base64, glob, hashlib, hmac, json, os, re, secrets, subprocess, sys, threading, time, unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
@@ -741,6 +741,7 @@ SETOR_KIT14 = {"cafeteria": "01_Cafeteria", "restaurante": "02_Restaurante", "ba
     "floricultura/presentes": "08_Loja_Roupas", "pet": "09_Pet_Shop", "farmácia": "10_Farmacia", "ótica": "10_Farmacia", "academia/estúdio": "11_Academia",
     "autopeças/oficina": "12_Autopecas", "celular/assistência": "13_Escritorio", "escola/curso": "13_Escritorio", "cereais/empório": "14_Mercado",
     "mercado/hortifruti": "14_Mercado", "embalagens/utilidades": "14_Mercado", "comércio": "14_Mercado"}
+GIV_GABARITOS = os.environ.get("GIV_GABARITOS", "/var/cache/genio/giv-gabaritos")  # PDFs da GIV (fora do backup: dá para baixar de novo)
 def disco_uso():
     """quanto o GênIO ocupa no disco da VPS (só leitura): disco inteiro e cada pasta de dados, em MB"""
     import shutil
@@ -754,7 +755,7 @@ def disco_uso():
                     pass
         return round(t / 1048576, 1), n
     u = shutil.disk_usage("/"); pastas = {}
-    for nome, cam in (("dados", DADOS.RAIZ_DADOS), ("renderizacoes_kits", os.path.join(ESTADO_DIR, "kits")), ("estado", ESTADO_DIR), ("codigo", RAIZ)):
+    for nome, cam in (("dados", DADOS.RAIZ_DADOS), ("renderizacoes_kits", os.path.join(ESTADO_DIR, "kits")), ("estado", ESTADO_DIR), ("codigo", RAIZ), ("giv_gabaritos", GIV_GABARITOS)):
         if os.path.isdir(cam):
             mb, n = tam(cam); pastas[nome] = {"caminho": cam, "mb": mb, "arquivos": n}
     if os.path.isdir(DADOS.RAIZ_DADOS):
@@ -1411,6 +1412,22 @@ class H(BaseHTTPRequestHandler):
                     return self._send(200, {"contas": admin_contas(), "planos": PLANOS})
                 if p == "/api/admin/disco":
                     return self._send(200, disco_uso())
+                if p == "/api/admin/giv-gabaritos":   # andamento da cópia dos gabaritos PDF da GIV (api/giv_gabaritos.py)
+                    try:
+                        with open("/var/lib/genio/giv-gabaritos.json") as f:
+                            return self._send(200, json.load(f))
+                    except Exception:
+                        return self._send(200, {"total": None, "baixados": 0, "nota": "ainda não rodou"})
+                if p.startswith("/api/admin/giv-gabarito/"):   # um gabarito PDF guardado no servidor, pelo id do link da GIV (/gabarito/<id>/...)
+                    gid = p.rsplit("/", 1)[1]
+                    if not gid.isdigit():
+                        return self._erro(400, "id inválido")
+                    achados = glob.glob(os.path.join(GIV_GABARITOS, gid + "-*.pdf"))
+                    if not achados:
+                        return self._erro(404, "gabarito ainda não está no servidor")
+                    with open(achados[0], "rb") as f:
+                        corpo = f.read()
+                    return self._send(200, body=corpo, ctype="application/pdf", cache="private, max-age=86400")
                 if p == "/api/admin/interesse":
                     return self._send(200, {"interesse": admin_interesse()})
                 if p == "/api/admin/chaves":
