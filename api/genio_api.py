@@ -742,6 +742,95 @@ SETOR_KIT14 = {"cafeteria": "01_Cafeteria", "restaurante": "02_Restaurante", "ba
     "autopeças/oficina": "12_Autopecas", "celular/assistência": "13_Escritorio", "escola/curso": "13_Escritorio", "cereais/empório": "14_Mercado",
     "mercado/hortifruti": "14_Mercado", "embalagens/utilidades": "14_Mercado", "comércio": "14_Mercado"}
 GIV_GABARITOS = os.environ.get("GIV_GABARITOS", "/var/cache/genio/giv-gabaritos")  # PDFs da GIV (fora do backup: dá para baixar de novo)
+# ---------- catálogo completo da GIV (29/11): o estado giv-var-* guarda todas as variações; aqui sai um produto por vez para o app
+_GIV = {"assin": None, "prod": {}}
+def _giv_produtos():
+    arqs = sorted(glob.glob(os.path.join(DADOS.RAIZ_DADOS, "estado", "giv-var-[0-9]*.json")))
+    assin = tuple((a, os.path.getmtime(a)) for a in arqs)
+    if _GIV["assin"] != assin:
+        prod = {}
+        for a in arqs:
+            with open(a) as f:
+                prod.update((json.load(f) or {}).get("valor") or {})
+        _GIV["prod"], _GIV["assin"] = prod, assin
+    return _GIV["prod"]
+
+def giv_produto(slug):
+    """Variações de um produto: descrição em partes (formato em material · cores · acabamentos), tabela quantidade × preço total da gráfica,
+    prazo em dias úteis, pacote, regra de medida livre (giv-medidas) e ids dos gabaritos PDF (o arquivo só o admin abre)."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,120}", slug or ""):
+        raise ValueError("produto inválido")
+    r = _giv_produtos().get("/produto/" + slug)
+    if not r:
+        return None
+    med = (DADOS.estado_ler("giv-medidas") or {}).get("valor") or {}
+    vs = []
+    for sid, v in (r.get("skus") or {}).items():
+        d = v.get("d") or ""
+        m = re.match(r"^([\d.]+)\s+(.*)$", d)
+        pacote = int(m.group(1).replace(".", "")) if m else None
+        d = m.group(2) if m else d
+        pz = re.search(r"\d+", v.get("p") or "")
+        it = {"id": sid, "d": d, "partes": [x.strip() for x in d.split(" - ")], "q": v.get("q") or [], "u": v.get("u"), "pacote": pacote,
+              "pz": int(pz.group()) if pz else None,
+              "g": [mm.group(1) for mm in (re.match(r"^/gabarito/(\d+)/[^/]+\.pdf$", g, re.I) for g in (v.get("g") or [])) if mm]}
+        if v.get("m"):
+            it["faixa"] = v["m"]
+            if sid in med:
+                it["medida"] = med[sid]
+        vs.append(it)
+    return {"s": slug, "n": r.get("n") or slug, "variacoes": vs}
+
+_GIV_PRECO = {}
+def giv_preco_medida(slug, vid, w, h, q):
+    """Preço total da gráfica para uma medida livre (largura × altura em mm) e quantidade, perguntado na hora ao site da GIV
+    (o mesmo cálculo do botão Calcular de lá). Guarda em memória por 6 horas."""
+    import html.parser, http.cookiejar
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,120}", slug or "") or not str(vid).isdigit():
+        raise ValueError("produto inválido")
+    try:
+        w, h, q = int(w), int(h), max(1, int(q))
+    except Exception:
+        raise ValueError("medida inválida")
+    if not (1 <= w <= 20000 and 1 <= h <= 50000 and q <= 100000):
+        raise ValueError("medida fora da faixa")
+    chave = (slug, vid, w, h, q)
+    c = _GIV_PRECO.get(chave)
+    if c and time.time() - c[0] < 6 * 3600:
+        return c[1]
+    url = f"https://www.givonline.com.br/produto/{slug}?id={vid}"
+    op = _rq.build_opener(_rq.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    pg = op.open(_rq.Request(url, headers=_UA), timeout=25).read().decode("utf-8", "replace")
+    class F(html.parser.HTMLParser):
+        def __init__(s):
+            super().__init__(); s.dentro = False; s.campos = []
+        def handle_starttag(s, tag, at):
+            a = dict(at)
+            if tag == "form" and a.get("id") == "formProduto":
+                s.dentro = True
+            elif s.dentro and tag == "input" and a.get("name") and (a.get("type") not in ("checkbox", "radio") or "checked" in a):
+                s.campos.append((a["name"], a.get("value") or ""))
+        def handle_endtag(s, tag):
+            if tag == "form":
+                s.dentro = False
+    f = F(); f.feed(pg)
+    if not f.campos:
+        raise ValueError("a página da gráfica mudou (sem formulário)")
+    campos = [(k, v) for k, v in f.campos if k not in ("Largura", "Altura", "Quantidade")] + [("Largura", str(w)), ("Altura", str(h)), ("Quantidade", str(q))]
+    from urllib.parse import urlencode
+    corpo = urlencode(campos).encode()
+    hd = dict(_UA, **{"X-Requested-With": "XMLHttpRequest", "Content-Type": "application/x-www-form-urlencoded", "Referer": url})
+    tok = dict(f.campos).get("__RequestVerificationToken")
+    if tok:
+        hd["RequestVerificationToken"] = tok
+    resp = op.open(_rq.Request(url, data=corpo, headers=hd), timeout=25).read().decode("utf-8", "replace")
+    m = re.search(r'class="?txt-valor"?[^>]*>\s*R\$\s*([\d.]+,\d{2})', resp)
+    if not m:
+        raise ValueError("a gráfica não devolveu preço para essa medida")
+    total = float(m.group(1).replace(".", "").replace(",", "."))
+    out = {"total": total, "w": w, "h": h, "q": q, "em": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    _GIV_PRECO[chave] = (time.time(), out)
+    return out
 def disco_uso():
     """quanto o GênIO ocupa no disco da VPS (só leitura): disco inteiro e cada pasta de dados, em MB"""
     import shutil
@@ -1375,6 +1464,21 @@ class H(BaseHTTPRequestHandler):
                 if not self._eu():
                     return self._erro(401, "entre com a sua conta")
                 return self._send(200, {"acessos": acessos_lista(p.split("/")[3])})
+            if p.startswith("/api/giv/"):   # catálogo completo da GIV: variações de um produto e preço de medida livre (29/11)
+                if not self._eu():
+                    return self._erro(401, "entre com a sua conta")
+                try:
+                    if p.startswith("/api/giv/produto/") and len(p.split("/")) == 5:
+                        r = giv_produto(p.split("/")[4])
+                        return self._send(200, r) if r else self._erro(404, "produto fora do catálogo")
+                    if p == "/api/giv/preco":
+                        qs = {k: v[0] for k, v in _parse_qs(urlparse(self.path).query or "").items()}
+                        return self._send(200, giv_preco_medida(qs.get("p", ""), qs.get("id", ""), qs.get("w", ""), qs.get("h", ""), qs.get("q", "1")))
+                except ValueError as e:
+                    return self._erro(400, str(e))
+                except Exception as e:
+                    return self._erro(502, "a gráfica não respondeu: " + str(e)[:120])
+                return self._erro(404, "não existe")
             if p == "/api/clientes" or p.startswith("/api/clientes/") or p == "/api/notas" or p.startswith("/api/estado/") or p == "/api/dados/resumo" or p.startswith("/api/mensagens"):
                 if not self._eu():
                     return self._erro(401, "entre com a sua conta")
