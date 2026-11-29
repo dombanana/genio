@@ -2,3 +2,4 @@ gatilho dos gabaritos da GIV: mudar este texto roda api/giv_gabaritos.py de novo
 2026-11-29 primeira carga
 2026-11-29 segunda: mais devagar (a GIV respondeu 429) e com repasse do que falhou
 2026-11-29 terceira: reinicia com a versão nova (a segunda caiu no script antigo)
+2026-11-29 quarta: monta os pacotes .zip para levar ao D:\Projetos\GenIO\gabaritos

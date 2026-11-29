@@ -17,7 +17,7 @@ Configuração por variáveis de ambiente (arquivo /etc/genio/env, só o root l�
   GENIO_CHAVE   (chave de publicação dos vendedores)
   GENIO_PORT    (porta local, padrão 8110)
 """
-import base64, glob, hashlib, hmac, json, os, re, secrets, subprocess, sys, threading, time, unicodedata
+import base64, glob, hashlib, shutil, hmac, json, os, re, secrets, subprocess, sys, threading, time, unicodedata
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import urlparse
 
@@ -1551,6 +1551,22 @@ class H(BaseHTTPRequestHandler):
                             return self._send(200, json.load(f))
                     except Exception:
                         return self._send(200, {"total": None, "baixados": 0, "nota": "ainda não rodou"})
+                if p.startswith("/api/admin/giv-gabaritos-pacote/"):   # um pacote .zip dos gabaritos, para levar ao computador do Dom (D:\\Projetos\\GenIO\\gabaritos)
+                    n = p.rsplit("/", 1)[1]
+                    arq = os.path.join(os.environ.get("GIV_PACOTES", "/var/cache/genio/giv-gabaritos-pacotes"), f"gabaritos-{n}.zip")
+                    if not re.fullmatch(r"\d{2}", n) or not os.path.exists(arq):
+                        return self._erro(404, "pacote não existe")
+                    tam = os.path.getsize(arq)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/zip")
+                    self.send_header("Content-Length", str(tam))
+                    self.send_header("Content-Disposition", f'attachment; filename="gabaritos-{n}.zip"')
+                    self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Accel-Buffering", "no")
+                    self.end_headers()
+                    with open(arq, "rb") as f:
+                        shutil.copyfileobj(f, self.wfile, 1024 * 1024)
+                    return
                 if p.startswith("/api/admin/giv-gabarito/"):   # um gabarito PDF guardado no servidor, pelo id do link da GIV (/gabarito/<id>/...)
                     gid = p.rsplit("/", 1)[1]
                     if not gid.isdigit():

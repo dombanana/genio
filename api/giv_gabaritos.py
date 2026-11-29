@@ -7,7 +7,7 @@ Fica fora de /var/lib/genio de propósito: o backup diário não carrega 1,6 GB 
 O que já foi baixado não baixa outra vez. Para se o disco ficar com menos de 5 GB livres.
 Andamento em /var/lib/genio/giv-gabaritos.json (o admin lê em /api/admin/giv-gabaritos).
 """
-import glob, json, os, re, shutil, sys, time
+import csv, glob, io, json, os, re, shutil, sys, time, zipfile
 from urllib import request
 
 RAIZ_DADOS = os.environ.get("GENIO_DADOS", "/var/lib/genio/dados")
@@ -36,14 +36,16 @@ def nome_local(caminho):
 
 def main():
     links = set()
+    usos = {}   # link do PDF → [(produto, opção)]: vira o índice que vai junto com os pacotes
     for arq in sorted(glob.glob(os.path.join(RAIZ_DADOS, "estado", "giv-var-[0-9]*.json"))):
         with open(arq) as f:
             valor = (json.load(f) or {}).get("valor") or {}
         for prod in valor.values():
-            for v in (prod.get("skus") or {}).values():
+            for sid, v in (prod.get("skus") or {}).items():
                 for g in v.get("g") or []:
                     if g.lower().endswith(".pdf"):
                         links.add(g)
+                        usos.setdefault(g, []).append((prod.get("n") or "", sid, re.sub(r"^[\d.]+\s+", "", v.get("d") or "")))
     os.makedirs(DESTINO, exist_ok=True)
     st = {"inicio": time.strftime("%Y-%m-%dT%H:%M:%S"), "total": len(links), "baixados": 0, "ja_tinha": 0,
           "falhas": [], "mb": 0.0, "fim": None, "parou": None, "pasta": DESTINO}
@@ -101,6 +103,51 @@ def main():
     st["mb"] = round(total_bytes / 1048576, 1)
     st["fim"] = time.strftime("%Y-%m-%dT%H:%M:%S")
     gravar_status(st)
+    if not st["falhas"] and not st["parou"]:
+        st["pacotes"] = empacotar(links, usos)
+        gravar_status(st)
+
+
+PACOTES = os.environ.get("GIV_PACOTES", "/var/cache/genio/giv-gabaritos-pacotes")
+TAM_PACOTE = 380 * 1024 * 1024   # cada .zip abre sozinho e cabe na cópia para o computador do Dom (limite de 400 MB por arquivo)
+
+def empacotar(links, usos):
+    """Pacotes .zip (sem compressão: PDF já é comprimido) para levar os gabaritos ao computador do Dom (D:\\Projetos\\GenIO\\gabaritos).
+    O primeiro leva indice.csv: gabarito → arquivo → produtos e opções que usam."""
+    os.makedirs(PACOTES, exist_ok=True)
+    for velho in glob.glob(os.path.join(PACOTES, "*.zip")):
+        os.remove(velho)
+    ind = io.StringIO()
+    w = csv.writer(ind)
+    w.writerow(["gabarito", "arquivo", "produtos", "opcoes", "exemplo_de_opcao"])
+    arquivos = []
+    for g in sorted(links):
+        nome = nome_local(g)
+        if not nome or not os.path.exists(os.path.join(DESTINO, nome)):
+            continue
+        u = usos.get(g, [])
+        w.writerow([nome.split("-", 1)[0], nome, "; ".join(sorted({x[0] for x in u})), len(u), u[0][2] if u else ""])
+        arquivos.append(nome)
+    pacotes, n, z, tam = [], 0, None, 0
+    def abrir(n):
+        return zipfile.ZipFile(os.path.join(PACOTES, f"gabaritos-{n:02d}.zip"), "w", zipfile.ZIP_STORED, allowZip64=True)
+    n = 1
+    z = abrir(n)
+    z.writestr("indice.csv", "\ufeff" + ind.getvalue())
+    conta = 0
+    for nome in arquivos:
+        t = os.path.getsize(os.path.join(DESTINO, nome))
+        if tam and tam + t > TAM_PACOTE:
+            z.close()
+            pacotes.append({"n": n, "pdfs": conta, "mb": round(os.path.getsize(os.path.join(PACOTES, f"gabaritos-{n:02d}.zip")) / 1048576, 1)})
+            n += 1
+            z, tam, conta = abrir(n), 0, 0
+        z.write(os.path.join(DESTINO, nome), nome)
+        tam += t
+        conta += 1
+    z.close()
+    pacotes.append({"n": n, "pdfs": conta, "mb": round(os.path.getsize(os.path.join(PACOTES, f"gabaritos-{n:02d}.zip")) / 1048576, 1)})
+    return pacotes
 
 
 if __name__ == "__main__":
