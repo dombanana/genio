@@ -103,7 +103,7 @@ if [ -f api/giv_gabaritos.run ] && [ -f /etc/systemd/system/genio-gabaritos.serv
   hg=$(sha256sum api/giv_gabaritos.run | cut -c1-16)
   if [ "$(cat /var/lib/genio/giv_gabaritos.run.sha 2>/dev/null)" != "$hg" ]; then
     echo "$hg" > /var/lib/genio/giv_gabaritos.run.sha
-    systemctl start --no-block genio-gabaritos.service
+    systemctl restart --no-block genio-gabaritos.service   # restart: troca uma passada em andamento pela versão nova (retoma do que falta)
     echo "gabaritos GIV: disparado $(date -Is)" >> /var/lib/genio/esteira.log
   fi
 fi

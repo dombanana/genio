@@ -16,7 +16,7 @@ STATUS = "/var/lib/genio/giv-gabaritos.json"
 BASE = "https://www.givonline.com.br"
 UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36"}
 LIVRE_MIN = 5 * 1024 ** 3
-PAUSA = 0.25
+PAUSA = 1.0   # a GIV responde 429 se for mais rápido
 
 
 def gravar_status(st):
@@ -49,7 +49,8 @@ def main():
           "falhas": [], "mb": 0.0, "fim": None, "parou": None, "pasta": DESTINO}
     gravar_status(st)
     total_bytes = 0
-    for i, g in enumerate(sorted(links)):
+    pendentes = []
+    for g in sorted(links):
         nome = nome_local(g)
         if not nome:
             st["falhas"].append([g, "link fora do padrão"])
@@ -59,11 +60,17 @@ def main():
             st["ja_tinha"] += 1
             total_bytes += os.path.getsize(alvo)
         else:
+            pendentes.append((g, alvo))
+    gravar_status(st)
+    # até 3 passadas: o que falhou (429, queda) volta para o fim da fila com pausa maior
+    for passada in range(3):
+        falhou = []
+        for i, (g, alvo) in enumerate(pendentes):
             if shutil.disk_usage(DESTINO).free < LIVRE_MIN:
                 st["parou"] = "disco com menos de 5 GB livres"
                 break
-            ok = False
-            for tent in range(3):
+            erro = ""
+            for tent in range(4):
                 try:
                     corpo = request.urlopen(request.Request(BASE + g, headers=UA), timeout=60).read()
                     if not corpo.startswith(b"%PDF"):
@@ -73,17 +80,24 @@ def main():
                     os.replace(alvo + ".tmp", alvo)
                     total_bytes += len(corpo)
                     st["baixados"] += 1
-                    ok = True
+                    erro = ""
                     break
                 except Exception as e:
                     erro = str(e)[:120]
-                    time.sleep(3 * (tent + 1))
-            if not ok:
-                st["falhas"].append([g, erro])
-            time.sleep(PAUSA)
-        if i % 25 == 0:
-            st["mb"] = round(total_bytes / 1048576, 1)
-            gravar_status(st)
+                    time.sleep((30 if "429" in erro else 4) * (tent + 1))
+            if erro:
+                falhou.append((g, alvo, erro))
+            time.sleep(PAUSA * (passada + 1))
+            if i % 25 == 0:
+                st["mb"] = round(total_bytes / 1048576, 1)
+                st["falhas"] = [[x[0], x[2]] for x in falhou]
+                st["passada"] = passada + 1
+                gravar_status(st)
+        st["falhas"] = [[x[0], x[2]] for x in falhou]
+        if st["parou"] or not falhou:
+            break
+        pendentes = [(x[0], x[1]) for x in falhou]
+        time.sleep(300)
     st["mb"] = round(total_bytes / 1048576, 1)
     st["fim"] = time.strftime("%Y-%m-%dT%H:%M:%S")
     gravar_status(st)
