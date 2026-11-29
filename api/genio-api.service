@@ -11,7 +11,8 @@ User=genio
 Group=genio
 NoNewPrivileges=true
 ProtectSystem=strict
-ReadWritePaths=/var/lib/genio
+CacheDirectory=genio
+ReadWritePaths=/var/lib/genio /var/cache/genio
 ProtectHome=true
 PrivateTmp=true
 

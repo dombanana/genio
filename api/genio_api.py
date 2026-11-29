@@ -781,6 +781,32 @@ def giv_produto(slug):
         vs.append(it)
     return {"s": slug, "n": r.get("n") or slug, "variacoes": vs}
 
+GIV_IMAGENS = os.environ.get("GIV_IMAGENS", "/var/cache/genio/giv-imagens")
+def giv_imagem(slug):
+    """Foto do produto do catálogo: na primeira vez o servidor busca e guarda; depois sai do disco do GênIO."""
+    if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,140}", slug or ""):
+        raise ValueError("produto inválido")
+    arq = os.path.join(GIV_IMAGENS, slug)
+    for ext, ct in ((".png", "image/png"), (".jpg", "image/jpeg"), (".webp", "image/webp")):
+        if os.path.exists(arq + ext):
+            with open(arq + ext, "rb") as f:
+                return f.read(), ct
+    cat = (DADOS.estado_ler("giv-catalogo") or {}).get("valor") or {}
+    it = next((x for x in cat.get("itens") or [] if x.get("s") == slug), None)
+    url = (it or {}).get("i") or ""
+    if not re.match(r"^https://[a-z0-9.-]+\.(blob\.core\.windows\.net|givonline\.com\.br)/", url):
+        raise ValueError("produto sem foto")
+    corpo = _rq.urlopen(_rq.Request(url, headers=_UA), timeout=25).read(4_000_000)
+    ext, ct = (".png", "image/png") if corpo[:4] == b"\x89PNG" else (".webp", "image/webp") if corpo[8:12] == b"WEBP" else (".jpg", "image/jpeg")
+    try:
+        os.makedirs(GIV_IMAGENS, exist_ok=True)
+        with open(arq + ext + ".tmp", "wb") as f:
+            f.write(corpo)
+        os.replace(arq + ext + ".tmp", arq + ext)
+    except OSError:
+        pass
+    return corpo, ct
+
 _GIV_PRECO = {}
 def giv_preco_medida(slug, vid, w, h, q):
     """Preço total da gráfica para uma medida livre (largura × altura em mm) e quantidade, perguntado na hora ao site da GIV
@@ -1471,6 +1497,9 @@ class H(BaseHTTPRequestHandler):
                     if p.startswith("/api/giv/produto/") and len(p.split("/")) == 5:
                         r = giv_produto(p.split("/")[4])
                         return self._send(200, r) if r else self._erro(404, "produto fora do catálogo")
+                    if p.startswith("/api/giv/imagem/") and len(p.split("/")) == 5:   # foto do produto servida pelo GênIO (o app não aponta para o fornecedor)
+                        corpo, ct = giv_imagem(p.split("/")[4])
+                        return self._send(200, body=corpo, ctype=ct, cache="private, max-age=604800")
                     if p == "/api/giv/preco":
                         qs = {k: v[0] for k, v in _parse_qs(urlparse(self.path).query or "").items()}
                         return self._send(200, giv_preco_medida(qs.get("p", ""), qs.get("id", ""), qs.get("w", ""), qs.get("h", ""), qs.get("q", "1")))

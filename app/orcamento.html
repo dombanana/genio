@@ -58,6 +58,7 @@
   const D=await dados();const slug=qs.get("l");const l=D.lojas.find(x=>x.slug===slug);
   if(!l){$("#app").innerHTML=`${topo()}<p>Loja não encontrada.</p>${nav("pedidos")}`;return;}
   const nome=nomeLoja(l.nome);definirCliente(l);const c=await cliente(l);
+  const ADMIN=(App.eu()||{}).papel==="admin";   // fornecedor de cada item: só o administrador vê (o vendedor vende o GênIO)
   const R=v=>(Math.round(v*100)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
   const NOMES={capacho:"Capacho",placas:"Placa",adesivos:"Adesivo de vitrine",uniformes:"Camisa polo",impressos:"Cartão de visita",panfleto:"Flyer",banners:"Banner retrátil",parede:"Adesivo de parede",brindes:"Ecobag",carimbo:"Carimbo",windbanner:"Wind banner",faixa:"Faixa",folheto:"Folheto",camiseta:"Camiseta",bone:"Boné",avental:"Avental",mostraai:"Mostraí",falaai:"Fala Aí",inpi:"Registro de marca (INPI)"};
   const ICON={mostraai:"📺",falaai:"📞",inpi:"®"};
@@ -66,7 +67,7 @@
   const somaG=s=>{const g=s&&s.grade;if(!g)return 0;let t=0;for(const x of ["M","F"])for(const z of TAM)t+=+((g[x]||{})[z])||0;return t;};
   function grade(x,s){const g=(s&&s.grade)||{},soma=somaG(s),mn=App.qtdMin(x.k);
     return `<div class="grd"><span></span>${TAM.map(z=>`<span class="h">${z}</span>`).join("")}${SEXO.map(([sx,rot])=>`<span class="sx">${rot}</span>${TAM.map(z=>{const n=+((g[sx]||{})[z])||0;return `<span class="c"><button type="button" data-g="${sx}|${z}|-" aria-label="menos ${rot} ${z}">−</button><span class="${n?"":"z"}">${n}</span><button type="button" data-g="${sx}|${z}|+" aria-label="mais ${rot} ${z}">+</button></span>`;}).join("")}`).join("")}
-      <span class="info ${soma&&soma<mn?"falta":""}">${!soma?`Distribua ${s.q.toLocaleString("pt-BR")} un. por modelo e tamanho`:soma<mn?`Grade: ${soma} un. · mínimo da gráfica ${mn} (faltam ${mn-soma}; o preço já conta ${mn})`:`Grade: ${soma} un.`}</span></div>`;}
+      <span class="info ${soma&&soma<mn?"falta":""}">${!soma?`Distribua ${s.q.toLocaleString("pt-BR")} un. por modelo e tamanho`:soma<mn?`Grade: ${soma} un. · mínimo ${mn} (faltam ${mn-soma}; o preço já conta ${mn})`:`Grade: ${soma} un.`}</span></div>`;}
   // o que o cliente fez no painel (escolhas e pedido) — fica num arquivo próprio da loja no servidor
   let PC={};const lerPC=async()=>{try{const r=await fetch(`/api/clientes/${encodeURIComponent(slug)}/painel`,{credentials:"same-origin",cache:"no-store"});PC=r.ok?await r.json():{};}catch(e){PC={};}};
   const Rq=v=>(Math.round(v*100)/100).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
@@ -90,7 +91,7 @@
     ${pcHTML(O)}
     ${O.linhas.length?`<div class="orc">${O.linhas.map(x=>`<div class="ln" data-k="${x.k}">
         <div class="fig">${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy">`:(ICON[x.base]||"▫")}</div>
-        <div class="nm"><b>${esc(x.nome)}</b>${x.servico||x.base==="locacao"||x.base==="capacho"?"":`<button type="button" class="fo ${x.fornProprio?"proprio":""}" data-fo="1">🏭 ${esc(x.forn?x.forn.nome+(x.forn.prazo?` · ${x.forn.prazo} dias`:"")+(x.forn.preco?"":" · preço da tabela"):"Printi / GIV")}${x.fornProprio?" · só neste":""} ▾</button>`}<div class="sub2">${GRADE.has(x.base)&&somaG(S[x.k])?`<small>${x.q.toLocaleString("pt-BR")} un. pela grade</small>`:x.fixa?(x.k==="capacho"&&x.q>1?`<small>${x.q} un. · </small>`:""):`<span class="qt"><button type="button" data-q="-">−</button><span>${x.q.toLocaleString("pt-BR")}</span><button type="button" data-q="+">+</button></span>`}${GRADE.has(x.base)&&somaG(S[x.k])?"":`<small>${x.lote||!x.fixa?"un. · ":""}${esc(x.unid||"")}</small>`}</div></div>
+        <div class="nm"><b>${esc(x.nome)}</b>${x.servico||x.base==="locacao"||x.base==="capacho"||!ADMIN?"":`<button type="button" class="fo ${x.fornProprio?"proprio":""}" data-fo="1">🏭 ${esc(x.forn?x.forn.nome+(x.forn.prazo?` · ${x.forn.prazo} dias`:"")+(x.forn.preco?"":" · preço da tabela"):"Printi / GIV")}${x.fornProprio?" · só neste":""} ▾</button>`}<div class="sub2">${GRADE.has(x.base)&&somaG(S[x.k])?`<small>${x.q.toLocaleString("pt-BR")} un. pela grade</small>`:x.fixa?(x.k==="capacho"&&x.q>1?`<small>${x.q} un. · </small>`:""):`<span class="qt"><button type="button" data-q="-">−</button><span>${x.q.toLocaleString("pt-BR")}</span><button type="button" data-q="+">+</button></span>`}${GRADE.has(x.base)&&somaG(S[x.k])?"":`<small>${x.lote||!x.fixa?"un. · ":""}${esc(x.unid||"")}</small>`}</div></div>
         <div class="pr">${x.total==null?`<span class="un">preço a confirmar</span>`:`<div class="aj"><button type="button" data-p="-" aria-label="baixar o preço">▼</button><button type="button" class="val" data-ed="1">${R(x.total)}</button><button type="button" data-p="+" aria-label="subir o preço">▲</button></div>
           ${x.pct?`<span><s>${R(x.lista)}</s> <span class="desc">${x.pct<0?"−":"+"}${Math.abs(x.pct).toLocaleString("pt-BR")}%</span></span>`:""}
           ${x.q>1&&!x.fixa?`<span class="un">${R(x.total/x.q)} cada</span>`:""}${x.mensal?`<span class="un">+ ${R(x.mensal)}/mês</span>`:""}`}</div>${GRADE.has(x.base)?grade(x,S[x.k]):""}</div>`).join("")}
@@ -114,6 +115,9 @@
       catch(e){pk.disabled=false;pk.textContent="Confirmar pedido";alert("Não confirmou: "+e.message);}};
     // quantidade: segue a tabela da gráfica (lote: só as quantidades da tabela; unidade: de 1 em 1 a partir do mínimo)
     $$("[data-q]").forEach(b=>b.onclick=()=>{const k=b.closest(".ln").dataset.k;const e=estado();const s=((e.sel||{})[slug]||{})[k];if(!s)return;
+      const g=s.giv;if(g&&Array.isArray(g.tabela)&&g.tabela.length&&!g.medida){const T=g.tabela;const i=Math.max(0,T.findIndex(x=>x[0]===s.q));const n=b.dataset.q==="+"?Math.min(T.length-1,i+1):i-1;   // catálogo: anda pelas faixas da tabela (o preço de cada faixa é outro)
+        if(n<0){delete ((e.sel||{})[slug]||{})[k];}else{s.q=T[n][0];g.custo=Math.round(T[n][1]/T[n][0]*1e6)/1e6;g.qtd=s.q;}salvar(e);render();return;}
+      if(g&&g.medida){alert("Para mudar medida ou peças, abra o item em Produtos.");return;}
       const fid=(((e.pedidos||{})[slug]||{}).forn||{})[k]||null;s.q=App.passoQtd(k,App.qtdNormal(k,s.q,fid),b.dataset.q==="+"?1:-1,fid);salvar(e);render();});
     // fornecedor do item só para este cliente (o ativo de Config vale para os outros)
     $$("[data-fo]").forEach(b=>b.onclick=async()=>{const k=b.closest(".ln").dataset.k;const it=App.fornItem(k);const ativo=it.ativo||"tabela";
