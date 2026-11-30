@@ -6,8 +6,24 @@
 <title>GênIO · Visita</title>
 <meta name="theme-color" content="#F1EEF8">
 <link rel="icon" href="../genio-favicon.png">
-<link rel="stylesheet" href="app.css?v=ec1005b6dd">
+<link rel="stylesheet" href="app.css?v=3a64c5ec38">
 <style>
+.rot h2 small,.rot h3{font-weight:500;color:var(--muted,#6B6578)}.rot h3{font-size:13px;text-transform:uppercase;letter-spacing:.04em;margin:14px 0 2px}
+.rest{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.rest span{font-size:13px;font-weight:600;padding:5px 10px;border-radius:999px;background:#F1EEF6;color:#8A849A}.rest span.on{background:#FFF4D6;color:#8A5A00}
+.rfalta{font-size:14px;color:#B54708;margin:4px 0 8px}
+.rq{padding:9px 0;border-top:1px solid var(--linha,#E3DDF0)}.rq>span{display:block;font-weight:600;font-size:15px;margin-bottom:6px}.rq>span small{font-weight:400;color:#6B6578}
+.rq .chips{display:flex;flex-wrap:wrap;gap:6px}.rq .chips button{border:1.5px solid var(--linha,#E3DDF0);background:#fff;border-radius:999px;padding:8px 13px;font:inherit;font-size:14px;font-weight:600;color:var(--texto,#1C1635);min-height:40px}
+.rq .chips button.on{background:var(--marca,#6933C5);border-color:var(--marca,#6933C5);color:#fff}
+.rs{border:1.5px solid var(--linha,#E3DDF0);border-radius:14px;margin:8px 0;background:#fff;overflow:hidden}.rs[open]{border-color:var(--marca,#6933C5)}
+.rs>summary{list-style:none;display:grid;grid-template-columns:32px 1fr;gap:10px;align-items:start;padding:12px;cursor:pointer}.rs>summary::-webkit-details-marker{display:none}
+.rs .rn{width:28px;height:28px;border-radius:50%;background:#F2ECFB;color:var(--marca,#6933C5);display:grid;place-items:center;font-weight:700;font-size:14px}.rs[open] .rn{background:var(--marca,#6933C5);color:#fff}
+.rs summary b{display:block;font-size:16px}.rs summary small{display:block;font-size:13px;color:#6B6578;margin-top:2px}
+.rs.mudou{animation:rmud .9s ease}@keyframes rmud{0%{background:#FFF4D6}100%{background:#fff}}
+.rabre{margin:0 12px 8px;font-size:14px;font-style:italic;color:#49258B}.raviso{margin:0 12px 8px;font-size:13px;color:#B54708}
+.ri{display:grid;grid-template-columns:1fr 44px;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid var(--linha,#E3DDF0)}.ri b{display:block;font-size:15px;line-height:1.25}.ri small{display:block;font-size:13px;color:#6B6578;margin-top:2px}
+.ri .add{width:44px;height:44px;border-radius:12px;background:var(--marca,#6933C5);color:#fff;display:grid;place-items:center;font-size:22px;font-weight:700;text-decoration:none}.ri .add.ok{background:#0E6E6A}
+.ri .em{font-size:11px;font-weight:700;color:#8A849A;text-align:center;line-height:1.1}
+.rmais>summary{padding:10px 12px;font-size:14px;font-weight:600;color:var(--marca,#6933C5);cursor:pointer;border-top:1px solid var(--linha,#E3DDF0)}
 .cab{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .fach{width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:var(--lav2);display:grid;place-items:center;position:relative}
 .fach img{width:100%;height:100%;object-fit:cover;display:block}
@@ -33,9 +49,10 @@
 </head>
 <body>
 <div class="w" id="app"></div>
-<script src="app.js?v=ec1005b6dd"></script>
-<script src="qr.js?v=ec1005b6dd"></script>
-<script src="../pdfmini.js?v=ec1005b6dd"></script>
+<script src="app.js?v=3a64c5ec38"></script>
+<script src="roteiros.js?v=3a64c5ec38"></script>
+<script src="qr.js?v=3a64c5ec38"></script>
+<script src="../pdfmini.js?v=3a64c5ec38"></script>
 <script>
 (async()=>{
   const {$,$$,esc,qs,sessao,dados,ficha,estrelasHTML,estado,salvar,nav,topo,voltar,setorNome,nomeLoja,telFmt,cliente,gravarCliente,classificar,definirCliente,menuLongo,ligarLongo,ZONA,entradas,ligarEntradas,abrirLogotipo,logoPrincipal,removerLogo}=App;
@@ -83,6 +100,47 @@
       <div class="resp"><textarea id="respTxt" rows="2" placeholder="Responder ao cliente"></textarea><button type="button" class="btn sm" id="respEnviar" style="width:auto;padding:0 16px">Enviar</button></div></section>`;}
   document.addEventListener("click",async ev=>{if(!ev.target.closest||!ev.target.closest("#respEnviar"))return;const t=$("#respTxt");const v=t.value.trim();if(!v)return;const b=$("#respEnviar");b.disabled=true;
     try{const r=await fetch(`/api/mensagens/${encodeURIComponent(slug)}`,{method:"PUT",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:JSON.stringify({texto:v})});if(!r.ok)throw 0;MSGS.push(await r.json());const y=scrollY;render();scrollTo(0,y);}catch(err){b.disabled=false;alert("Não foi: confira a internet.");}});
+  // ---- rota dentro da loja (dono, 30/11): a rota é montada pelas diferenças da loja; cada resposta muda, na hora, as soluções e as peças (já com o novo sentido)
+  const temRot=()=>!!(window.Roteiros&&l.galho&&Roteiros.tem(l.galho));
+  const R$r=n=>Number(n).toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
+  let rotOrdem=[];
+  function rotQ(pq,R){return `<div class="rq" data-rq="${pq.id}"><span>${esc(pq.t)}${pq.d?` <small>· ${esc(pq.d)}</small>`:""}</span><div class="chips">${pq.o.map(([v,t])=>`<button type="button" data-rv="${v}" class="${R[pq.id]===v?"on":""}">${esc(t)}</button>`).join("")}</div></div>`;}
+  function rotTipoHTML(){if(l.mercado!=="alimentacao")return "";const G=App.MERCADOS.alimentacao.galhos;
+    return `<div class="rq" data-rgal><span>Tipo de loja${l.galhoSugerido&&l.galhoSugerido!==l.galho?` <small>· o cadastro sugeria ${esc(G[l.galhoSugerido]||"")}</small>`:""}</span><div class="chips">${Object.entries(G).map(([g,n])=>`<button type="button" data-gal="${g}" class="${l.galho===g?"on":""}">${esc(n)}</button>`).join("")}</div></div>`;}
+  function rotLeituraHTML(R){const E=Roteiros.estrelasDe(l);const falta=E.filter(x=>!x.on);const P=Roteiros.visiveis(l.galho,R).filter(q=>q.c==="s");
+    return `<section class="card rot" data-pe="0" id="rotLeitura"><h2>Leitura da loja <small>· ${esc(Roteiros.G[l.galho].nome)}</small></h2>
+      <div class="rest">${E.map(x=>`<span class="${x.on?"on":""}">${x.on?"★":"☆"} ${esc(x.t)}</span>`).join("")}</div>
+      ${falta.length?`<p class="rfalta">Falta: ${falta.map(x=>esc(x.falta)).join(" · ")}.</p>`:""}
+      ${Roteiros.janela(R)?`<p class="muted" style="margin:4px 0">Melhor hora para visitar: ${Roteiros.janela(R)}.</p>`:""}
+      <p class="muted" style="margin:10px 0 2px">O sistema já sabe. Se estiver errado, corrija com um toque:</p>${rotTipoHTML()}${P.map(q=>rotQ(q,R)).join("")}</section>`;}
+  function rotPergHTML(R){const P=Roteiros.visiveis(l.galho,R).filter(q=>q.c!=="s");const resp=(c.pesquisa||{}).rot||{};const n=P.filter(q=>resp[q.id]).length;
+    return `<section class="card rot" data-pe="1" id="rotPerg"><h2>Perguntas <small>· ${n} de ${P.length}</small></h2><p class="muted" style="margin:2px 0 4px">Cada resposta muda as soluções logo abaixo.</p>
+      <h3>O que você vê</h3>${P.filter(q=>q.c==="v").map(q=>rotQ(q,R)).join("")}<h3>Pergunte ao dono</h3>${P.filter(q=>q.c==="d").map(q=>rotQ(q,R)).join("")}</section>`;}
+  function rotSolHTML(R){const M=Roteiros.montar(l.galho,R);const S=(estado().sel||{})[slug]||{};const q=`l=${encodeURIComponent(slug)}${modo==="play"?"&de=play":""}`;
+    const naSel=x=>x.srv?(x.srv==="mostraai"&&!!App.selMostrai(S)):Object.keys(S).some(k=>k.indexOf("giv-"+x.s+"--")===0&&S[k]&&S[k].q>0);
+    const item=x=>x.srv?`<div class="ri"><div><b>${esc(x.t)}</b><small>${esc(x.nota||"")}</small></div>${x.srv==="mostraai"?`<a class="add ${naSel(x)?"ok":""}" href="produtos.html?${q}&g=mostraai" aria-label="Abrir o Mostraí">${naSel(x)?"✓":"+"}</a>`:`<span class="em">em breve</span>`}</div>`
+      :`<div class="ri"><div><b>${esc(x.t)}</b><small>${esc(x.p)}<span data-pr="${esc(x.s)}|${esc(x.v||"")}"></span>${x.nota?" · "+esc(x.nota):""}</small></div><a class="add ${naSel(x)?"ok":""}" href="produtos.html?${q}&abrir=${encodeURIComponent(x.s+(x.v?"--"+x.v:""))}&nome=${encodeURIComponent(x.p)}" aria-label="Ver opções e pôr no orçamento">${naSel(x)?"✓":"+"}</a></div>`;
+    const ordem=M.sols.map(s=>s.id);const antes=rotOrdem;rotOrdem=ordem;
+    return `<section class="card rot" data-pe="1" id="rotSol"><h2>Soluções para esta loja <small>· nível ${Roteiros.NIVEL[M.nivel]}</small></h2>
+      ${M.sols.map((s,i)=>`<details class="rs${antes.length&&antes[i]!==s.id?" mudou":""}" ${i<3&&(s.pts>0||i===0)?"open":""}><summary><span class="rn">${i+1}</span><span><b>${esc(s.nome)}</b><small>${s.mot.length?esc("Porque "+s.mot.join("; ")+"."):esc(s.dor)}</small></span></summary>
+        <p class="rabre">Pergunte: “${esc(s.abre)}”</p>${s.aviso?`<p class="raviso">${esc(s.aviso)}</p>`:""}${s.ind.map(item).join("")}
+        ${s.mais.length?`<details class="rmais"><summary>Mais ${s.mais.length} para esta solução</summary>${s.mais.map(item).join("")}</details>`:""}</details>`).join("")}
+      ${M.fora.length?`<p class="muted" style="margin:8px 0 0">Não cabe nesta loja: ${M.fora.map(s=>esc(s.nome)).join(" · ")}.</p>`:""}</section>`;}
+  function rotLojaHTML(){if(!temRot()){return l.mercado==="alimentacao"&&window.Roteiros?`<section class="card rot" data-pe="0" id="rotLeitura"><h2>Leitura da loja</h2>${rotTipoHTML()}<p class="muted" style="margin:8px 0 0">A rota dentro da loja existe hoje para lanchonete.</p></section>`:"";}
+    const R=Roteiros.respostas(l,c);return rotLeituraHTML(R)+rotPergHTML(R)+rotSolHTML(R);}
+  // preço da peça indicada: lido do catálogo do GênIO só para o que está aberto na tela
+  const _rotCat={};
+  async function rotPrecos(){for(const sp of $$(".rs[open]>.ri [data-pr]").concat($$(".rs[open] .rmais[open] [data-pr]"))){if(sp.dataset.ok)continue;sp.dataset.ok="1";const [sl,v]=sp.dataset.pr.split("|");if(!v)continue;
+      try{const D=await (_rotCat[sl]=_rotCat[sl]||fetch("/api/giv/produto/"+encodeURIComponent(sl),{credentials:"same-origin"}).then(r=>r.ok?r.json():null));const x=D&&(D.variacoes||[]).find(y=>String(y.id)===v);if(!x)continue;
+        if(x.q&&x.q.length)sp.textContent=` · ${R$r(App.venda(x.q[0][1]))} por ${Number(x.q[0][0]).toLocaleString("pt-BR")} un.`;else if(x.u!=null)sp.textContent=` · ${R$r(App.venda(x.u))}`;}catch(err){}}}
+  document.addEventListener("toggle",ev=>{if(ev.target.matches&&ev.target.matches(".rs,.rmais"))rotPrecos();},true);
+  let _rotFila=Promise.resolve();
+  function rotGravar(mud){_rotFila=_rotFila.then(async()=>{const f=await cliente(l);f.pesquisa={...(f.pesquisa||{}),...mud(f.pesquisa||{}),em:new Date().toISOString()};await gravarCliente(f);c=f;}).catch(()=>{});}
+  function rotRedesenha(){const y=scrollY;["rotLeitura","rotPerg","rotSol"].forEach(id=>{const el=document.getElementById(id);if(el)el.remove();});
+    const ancora=document.getElementById("rotAncora");if(ancora){ancora.insertAdjacentHTML("afterend",rotLojaHTML());if(modo==="play")mostrarEtapa();rotPrecos();}scrollTo(0,y);}
+  document.addEventListener("click",ev=>{const b=ev.target.closest&&ev.target.closest("[data-rq] [data-rv]");if(b){const id=b.closest("[data-rq]").dataset.rq;const rot={...(((c.pesquisa||{}).rot)||{})};
+      if(rot[id]===b.dataset.rv)delete rot[id];else rot[id]=b.dataset.rv;c.pesquisa={...(c.pesquisa||{}),rot};rotRedesenha();rotGravar(()=>({rot}));return;}
+    const g=ev.target.closest&&ev.target.closest("[data-rgal] [data-gal]");if(g){const galho=g.dataset.gal;c.pesquisa={...(c.pesquisa||{}),galho};App.classificarSegmento(l,c);rotOrdem=[];rotRedesenha();rotGravar(()=>({galho}));}});
   // ---- pesquisa rápida da loja: um toque por resposta, grava no servidor na hora
   const SEGS=["cafeteria","restaurante","bar","padaria","mercado/hortifruti","cereais/empório","salão/barbearia","estética","clínica/consultório","farmácia","ótica","pet","loja de roupas/calçados","floricultura/presentes","academia/estúdio","autopeças/oficina","celular/assistência","escritório/imobiliária","escola/curso","embalagens/utilidades","comércio"];
   const PQ=[["degrau","Degrau na entrada",["Não","1 degrau","2 ou mais"]],["alaga","Alaga ou pega chuva na porta",["Não","Sim"]],["porta","Porta abre para",["Dentro","Fora","De correr","Sem porta"]],["vitrine","Vitrine de vidro",["Não","Sim"]],["mesas","Mesinhas na calçada",["Não","Sim"]],["movimento","Movimento agora",["Fraco","Médio","Forte"]],["dono","Quem decide está na loja",["Sim","Não","Volta depois"]]];
@@ -110,7 +168,7 @@
   const selP=()=>((estado().sel||{})[slug])||{};const nSelP=()=>Object.entries(selP()).filter(([k,v])=>v&&v.q>0&&((c.artes||{})[k]||App.ehServico(k))).length;
   function filaHTML(){const f=filaP();const X=Rp();const i=f.indexOf(slug);const x=App.dataCurta(diaP);
     return `<div class="passos fila-p"><div class="t"><span>${diaP===App.hojeISO()?"Rota de hoje":`Rota de ${x.sem} ${x.dia}/${x.mes}`} · loja ${i+1} de ${f.length}</span><b>${f.filter(s=>X.res[s]).length} feita(s)</b></div><ol>${f.map(s=>`<li class="${X.res[s]?"ok":s===slug?"agora":""}"></li>`).join("")}</ol></div>`;}
-  let KIT14=null;App.carregarScript("kits14.js?v=ec1005b6dd").then(()=>{KIT14=window.Kits14;if(modo==="play"&&ETL===1){const y=scrollY;render();scrollTo(0,y);}}).catch(()=>{});
+  let KIT14=null;App.carregarScript("kits14.js?v=3a64c5ec38").then(()=>{KIT14=window.Kits14;if(modo==="play"&&ETL===1){const y=scrollY;render();scrollTo(0,y);}}).catch(()=>{});
   const kGrupo="grupo-"+slug;let GRUPO_AB=(()=>{try{return sessionStorage.getItem(kGrupo)||"";}catch(e){return "";}})();  // começa com os 5 fechados: todos à vista, com o mesmo peso
   const qsL=`l=${encodeURIComponent(slug)}`;
   function conteudoGrupo(g){const S=selP();
@@ -244,6 +302,7 @@
     $("#app").innerHTML=`${topo()}${modo==="play"?BL.topo+filaHTML():voltar("index.html","Rota")}
     <div class="cab"><div><h1 style="margin-bottom:2px">${esc(nome)}${l.avulso?` <button type="button" id="edAvulso" class="btn sec sm" style="width:auto;min-height:32px;padding:0 10px;font-size:13px;vertical-align:middle">✎</button>`:""}</h1><p class="sub">${esc(setorNome(l.setor))} · <a href="${l.maps||(l.place_id?`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((l.endereco||l.nome)+", São Paulo")}&query_place_id=${encodeURIComponent(l.place_id)}`:(l.lat&&l.lng?`https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lng}`:`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((l.endereco||l.nome)+", São Paulo")}`))}" target="_blank" rel="noopener" style="color:var(--marca);text-decoration:underline;text-underline-offset:3px">📍 ${esc(l.endereco||"ver no mapa")}</a></p></div><div style="padding-top:8px">${estrelasHTML(l.estrelas)}</div></div>
     ${modo==="play"?BL.titulo+`<div data-pe="0" class="grade-nb">${Rp().chegou[slug]?`<span class="chip ok" style="grid-column:1/-1">✓ Chegada marcada · atendimento correndo</span>`:`<button class="btn" type="button" data-play="cheguei">${App.nb("1.1","📍 Cheguei")}</button><button class="btn sec" type="button" data-play="naoAqui" style="background:#FBEBEB;color:#B42318">${App.nb("1.2","Não estava")}</button>`}</div>`+(ETL===2?orcPlayHTML():ETL===3?fechPlayHTML():ETL===4?saidaPlayHTML():""):""}
+    <span id="rotAncora" data-pe="sempre" hidden></span>${modo==="visita"||modo==="play"?rotLojaHTML():""}
     ${passosHTML()}
     ${modo==="visita"||modo==="play"?atendHTML():""}
     ${modo==="play"?prodsPlayHTML():(()=>{const prod=(c.produtos||[])[0];const capa=fach?[fach,"Fachada"]:prod?[abs(prod.src),"Produto · sem fachada"]:logo?[logo,"Logotipo · sem fachada"]:null;
@@ -275,7 +334,7 @@
     </section>
     ${modo==="play"?`<div class="acoes"><div class="w">${Rp().chegou[slug]?`<button class="btn sec" type="button" data-play="nao" style="background:#FBEBEB;color:#B42318">Não estava</button><button class="btn" type="button" data-play="prox">Próxima loja →</button>`:`<a class="btn sec" href="index.html">← Rota</a><button class="btn" type="button" data-play="cheguei">📍 Cheguei</button>`}</div></div>`:`<div class="acoes"><div class="w"><a class="btn sec" href="index.html">← Rota</a>${pronto?`<a class="btn" href="produtos.html?l=${encodeURIComponent(slug)}">Produtos e serviços →</a>`:logo?`<button class="btn" type="button" id="seguirProd">Produtos e serviços →</button>`:`<a class="btn" href="fontes.html?l=${encodeURIComponent(slug)}&tipo=busca">Escolher logotipo →</a>`}</div></div>`}
     ${modo==="play"?BL.rodape:""}${nav(modo==="play"?"play":"rota")}`;document.body.classList.add("com-acoes");conferirLogo();
-    if(modo==="play")mostrarEtapa();
+    if(modo==="play")mostrarEtapa();rotPrecos();
     // abrir a loja não conta como visita: só o atendimento encerrado marca a loja como feita
     const editar=()=>{if(!principal)return location.href=`fontes.html?l=${encodeURIComponent(slug)}&tipo=busca`;abrirLogotipo(slug,principal.src,(principal.nome||"").replace(/^Logotipo ?·? ?/,""),"visita");};
     // painel do cliente: cada telefone com o seu código (6 números); o vendedor entrega pessoalmente ou pelo próprio WhatsApp
