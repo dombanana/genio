@@ -41,6 +41,7 @@ const App=(()=>{
     await carregarFichas(D.lojas.map(l=>l.slug).concat(AVU.map(a=>a.slug)));
     // segmento conferido pelo vendedor na visita vale sobre a sugestão da captação
     D.lojas.forEach(l=>{const f=FICHAS[l.slug];if(f&&f.pesquisa&&f.pesquisa.setor){l.setorSugerido=l.setorSugerido||l.setor;l.setor=f.pesquisa.setor;}});
+    D.lojas.forEach(l=>classificar(l,FICHAS[l.slug]));
     // clientes avulsos (pedido novo fora da rota): entram como lojas, sem dia/estrelas de rota
     AVU.forEach(a=>{if(!D.lojas.some(l=>l.slug===a.slug))D.lojas.push({...a,estrelas:0,avulso:true,dia:99,ordem:0});});
     return D;}
@@ -205,7 +206,7 @@ const App=(()=>{
   // ---- arte automática: logotipo tratado centralizado preenchendo a área segura do gabarito, cor padrão do material
   const COR_PADRAO={capacho:"#2B2B2D",rigido:"#F4F1EA",vinil:null,tecido:"#F4F1EA",papel:"#FFFFFF",lona:"#FFFFFF",carimbo:null};
   const PRODUTOS_IDS=["capacho","placas","adesivos","uniformes","impressos","panfleto","banners","parede","brindes","carimbo","windbanner","faixa","folheto","camiseta","bone","avental"];
-  let _G=null;const gabaritos=async()=>_G||(_G=await (await fetch("gabaritos.json?v=db7f6df133")).json());
+  let _G=null;const gabaritos=async()=>_G||(_G=await (await fetch("gabaritos.json?v=65472231a5")).json());
   const carregarImg=src=>new Promise(res=>{const i=new Image();i.crossOrigin="anonymous";i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src;});
   // ---- carimbo: só texto — nome, razão social, CNPJ (negrito), endereço, telefone; nunca logotipo
   async function dadosCarimbo(l){const cad=await ficha(l.slug).catch(()=>null);const L=(cad&&cad.lacunas)||{};const leit=(L.leitura||{}).valor||"";const razao=((leit.match(/Razão social: ([^·]+)/)||[])[1]||"").trim();const cnpj=((leit.match(/CNPJ:? ?([\d./-]{14,18})/)||[])[1]||"");
@@ -252,7 +253,7 @@ const App=(()=>{
     const aw=W-2*(B+S),ah=H-2*(B+S);const f=Math.min(aw/LW,(P.ancora==="topo"?ah*0.45:ah)/LH);const w=LW*f,h=LH*f;const x=(W-w)/2,y=P.ancora==="topo"?B+S+ah*0.05:(H-h)/2;
     const fundo=P.sem_fundo?null:(COR_PADRAO[P.superficie]===undefined?"#FFFFFF":COR_PADRAO[P.superficie]);
     // kit de 14 setores (10/11): a maquete frontal do ramo da loja é a arte de partida de todos os produtos
-    await carregarScript("qr.js?v=db7f6df133");await carregarScript("impressos.js?v=db7f6df133");await carregarScript("kits14.js?v=db7f6df133");
+    await carregarScript("qr.js?v=65472231a5");await carregarScript("impressos.js?v=65472231a5");await carregarScript("kits14.js?v=65472231a5");
     if(window.Kits14&&window.Kits14.ARQ[pid]){const K=await window.Kits14.montar(App,pid,c,l,{W,H,B,S,im,rec});
       if(K){const doc={fundo:K.fundo,fundoImg:null,el:K.el,campos:null,auto:true,kit:KIT14,setorKit:K.setorKit,kitRef:K.kitRef,W,H};const imgs={[c.manual.tratado]:im};
         const k=Math.min(1,1400/Math.max(W,H));const cv=document.createElement("canvas");cv.width=Math.round(W*k);cv.height=Math.round(H*k);const g=cv.getContext("2d");g.scale(k,k);
@@ -331,6 +332,27 @@ const App=(()=>{
   const FAMILIAS={alimentacao:{nome:"Alimentação",setores:["restaurante","padaria","cereais/empório","cafeteria","mercado/hortifruti","bar"]},servicos:{nome:"Serviços e varejo",setores:null}};
   const familiaDe=setor=>FAMILIAS.alimentacao.setores.includes(setor)?"alimentacao":"servicos";
   const TIPOS_ROTA={"zona-familia":"Zona + família",zona:"Zona inteira",retorno:"Retornos"};
+  // ---- mercados e galhos (30/11): árvore aprovada pelo dono (alimentação, pet, estética). A classificação é sugestão da captação (tipo do Google + nome);
+  // serve ao filtro da rota por segmento e, depois, à rota dentro da loja. O galho conferido pelo vendedor (ficha.pesquisa.galho) vale sobre a sugestão.
+  const MERCADOS={alimentacao:{nome:"Alimentação",galhos:{lanchonete:"Lanchonete",restaurante:"Restaurante",bar:"Bar",pizzaria:"Pizzaria",padaria:"Padaria",confeitaria:"Confeitaria"}},
+    pet:{nome:"Pet",galhos:{"pet-varejo":"Varejo","pet-servicos":"Serviços","pet-veterinaria":"Veterinária"}},
+    estetica:{nome:"Estética",galhos:{barbearia:"Barbearia",salao:"Salão","esmalteria-e-studio":"Esmalteria e studio","clinica-de-estetica":"Clínica de estética"}}};
+  const _semAcento=t=>String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase();
+  const _LANCH=/lanch|burg|hamb|sandwich|sanduich|fast_food|snack|esfi|pastel|salgad|hot ?dog|\bacai\b|sorvet|ice_cream|juice|\bsucos?\b|shawarma|kebab|tapioca/;
+  function galhoDe(l){const s=l.setor||"";const n=_semAcento(l.nome);const t=_semAcento((l.types||[]).join(" ")+" "+(l.nome||""));const tem=re=>re.test(t);
+    if(s==="padaria"){if(/padaria|panific|\bpaes\b|\bpao\b|bread/.test(n))return ["alimentacao","padaria"];if(_LANCH.test(t))return ["alimentacao","lanchonete"];
+      if(/confeit|doceria|\bdoces?\b|\bbolos?\b|brigadeir|chocolat|bomboni/.test(n))return ["alimentacao","confeitaria"];if(tem(/bakery/))return ["alimentacao","padaria"];if(tem(/coffee|\bcafe/))return ["alimentacao",""];
+      return ["alimentacao",tem(/cake|candy|pastry|dessert|confection|chocolate/)?"confeitaria":"padaria"];}
+    if(["restaurante","bar","cafeteria"].includes(s)){if(_LANCH.test(t))return ["alimentacao","lanchonete"];if(tem(/pizza/))return ["alimentacao","pizzaria"];
+      return ["alimentacao",s==="bar"?"bar":s==="restaurante"?"restaurante":""];}
+    if(s==="pet")return ["pet",tem(/veterin/)?"pet-veterinaria":tem(/banho|tosa|groom|hotel|creche|adestr/)?"pet-servicos":"pet-varejo"];
+    if(s==="salão/barbearia")return ["estetica",tem(/barber|barbear/)?"barbearia":tem(/nail|esmalt|unha|manicure|sobrancelh|cilios|lash|studio|estudio/)?"esmalteria-e-studio":tem(/estetic|depil|laser|\bspa\b/)?"clinica-de-estetica":"salao"];
+    if(s==="estética"||(s==="clínica/consultório"&&tem(/estetic|depil|laser|dermat/)))return ["estetica","clinica-de-estetica"];
+    return ["",""];}
+  function classificar(l,f){const [m,g]=galhoDe(l);l.mercado=m;l.galho=g;l.galhoSugerido=g;const pg=f&&f.pesquisa&&f.pesquisa.galho;
+    if(pg){for(const [mk,M] of Object.entries(MERCADOS))if(M.galhos[pg]){l.mercado=mk;l.galho=pg;}}return l;}
+  const galhoNome=l=>{const M=MERCADOS[l&&l.mercado];return (M&&M.galhos[l.galho])||"";};
+  const segmentoNome=l=>galhoNome(l)||setorNome(l.setor);
   const rotaDe=(iso,e=estado())=>(e.rotas||{})[iso]||null;
   function gravarRota(iso,R){const e=estado();e.rotas=e.rotas||{};e.rotas[iso]=R;if(R.pronta)e.ordem={n:"d"+iso,slugs:R.slugs.slice()};return salvar(e);}
   // rota que o Play percorre: a de hoje; senão a pronta mais antiga com lojas na fila; senão a próxima pronta
@@ -613,7 +635,7 @@ const App=(()=>{
         soma:O.soma,frete:O.frete,total:O.total,mensal:O.mensal||0,semPreco:O.semPreco||0,pagamentos:O.total?pagamentos(O.total):[],pag:Object.assign({pix:5,cartao:8,parc:6,sinal:50},METAS.pag||{})}};
     const ass=JSON.stringify(pn);if(_pubUlt[l.slug]===ass)return;pn.em=new Date().toISOString();c.painel=pn;await gravarCliente(c);_pubUlt[l.slug]=ass;}catch(e){}}
   async function acessosCliente(slug,acao,corpo){const u=`/api/clientes/${encodeURIComponent(slug)}/acessos${acao?"/"+acao:""}`;const r=await fetch(u,{method:corpo||acao?"POST":"GET",credentials:"same-origin",headers:{"Content-Type":"application/json"},body:corpo||acao?JSON.stringify(corpo||{}):undefined});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.erro||r.status);return d.acessos||[];}
-  return {RAMOS_MENSAL,PRIMEIRA,FORA_CARDAPIO,givCatalogo,givChave,givUrl,comissaoPedido,GRUPOS,SERV_IDS,grupoDe,ehServico,MOSTRAI_PLANOS,SERV_NOMES,selMostrai,estadoGrupos,gruposHTML,PROCESSOS,barraEtapas,nb,publicarPainel,acessosCliente,cabCliente,mapaLoja,get FORNEC(){return FORNEC;},set FORNEC(v){FORNEC=v;},fornItem,fornDe,fornTab,fornPreco,FAIXAS,NOME_ORC,ORDEM_ORC,
+  return {MERCADOS,galhoDe,classificar,galhoNome,segmentoNome,RAMOS_MENSAL,PRIMEIRA,FORA_CARDAPIO,givCatalogo,givChave,givUrl,comissaoPedido,GRUPOS,SERV_IDS,grupoDe,ehServico,MOSTRAI_PLANOS,SERV_NOMES,selMostrai,estadoGrupos,gruposHTML,PROCESSOS,barraEtapas,nb,publicarPainel,acessosCliente,cabCliente,mapaLoja,get FORNEC(){return FORNEC;},set FORNEC(v){FORNEC=v;},fornItem,fornDe,fornTab,fornPreco,FAIXAS,NOME_ORC,ORDEM_ORC,
   LOC_DIAS,LOC_TEMAS,LOC_IMG,isoDia,maisDias,diaBR,locFim,precoLocacao,reservasLoc,locLivre,reservarLoc,baseId,qtdMin,qtdOpcoes,passoQtd,qtdNormal,precoEm,orcamento,pagamentos,VITRINE_PADRAO,vitrineMaisPerto,CUSTO,venda,lucroPct,LUCRO_PADRAO,fundoTransparente,logoComoTratado,VITRINE,precoProduto,$,$$,esc,qs,ZONA,zonaDe,desempenho,get METAS(){return METAS;},arquivarLoja,reagendarLoja,FAMILIAS,familiaDe,TIPOS_ROTA,rotaDe,gravarRota,rotaDoPlay,recarregarFicha,get PLANO(){return PLANO;},setorNome,nomeLoja,telFmt,ini,sessao,eu,dados,ficha,estrelas,estrelasHTML,estado,salvar,abrirVendas,lerCliente,gravarCliente,cliente,lerChave,gravarChave,API,definirCliente,classificar,logoPrincipal,removerLogo,estadoLogo,ROTULO_LOGO,aprovarLogo,escolherImagem,abrirLogotipo,entradas,ligarEntradas,artePadrao,gerarProdutos,contextualizar,aparar,assarRecortes,desenharElementos,desenharTexto,desenharQR,desenharVetor,carregarScript,recortarLogo,PRODUTOS_IDS,separarCores,garantirCamadas,dadosCarimbo,desenharCarimbo,cenaCarimbo,desenharLista,desenharSeta,listarNotas,gravarNota,apagarNota,diasDeRota,reagendar,hojeISO,dataCurta,META,ICONES,NA_CASCA,avulsos,novoAvulso,atualizarAvulso,ocorrenciasManuais,gravarOcorrencias,ocorrenciasAuto,ETAPAS,etapaDe,moverEtapa,nav,topo,voltar,acoes,menuLongo,ligarLongo};
 })();
 

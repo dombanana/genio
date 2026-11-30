@@ -8,7 +8,7 @@
 <link rel="icon" href="../genio-favicon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="app.css?v=db7f6df133">
+<link rel="stylesheet" href="app.css?v=65472231a5">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <style>
 /* montagem da rota pelo vendedor (14/11): 1 lojas · 2 logotipos · 3 recorte e ordem */
@@ -76,7 +76,7 @@ select.campo,input.campo{width:100%;font:inherit;font-size:16px;min-height:46px;
 </head>
 <body>
 <div class="w" id="app"></div>
-<script src="app.js?v=db7f6df133"></script>
+<script src="app.js?v=65472231a5"></script>
 <script>
 (async()=>{
   const {$,$$,esc,qs,sessao,eu,dados,estrelasHTML,estado,salvar,nav,topo,setorNome,nomeLoja,cliente,gravarCliente,menuLongo}=App;
@@ -103,11 +103,18 @@ select.campo,input.campo{width:100%;font:inherit;font-size:16px;min-height:46px;
   const limVolta=()=>App.maisDias(dia,6);
   const voltaDe=s=>{const e=estado();return ((e.voltas||{})[s]||{}).data||((e.atend||{})[s]||{}).volta||"";};
   const retornosVencendo=z=>D.lojas.filter(l=>(!z||l.zona===z)&&voltaDe(l.slug)&&voltaDe(l.slug)<=limVolta());
+  const estrelasF=()=>(Array.isArray(R.estrelas)&&R.estrelas.length?R.estrelas:[5]).map(Number);
+  const mercadoF=()=>App.MERCADOS[R.mercado]?R.mercado:"alimentacao";
   function candidatas(){const e=estado();const arq=new Set(e.arquivadas||[]);const feitas=new Set(e.feitas||[]);
     const outras={};for(const [d,X] of Object.entries(e.rotas||{}))if(d!==dia&&X&&!X.encerrada)for(const s of X.slugs||[])if(!(X.res||{})[s])outras[s]=d;
     let L;
     if(R.tipo==="retorno"){const ret=new Set([...(e.retornos||[]),...retornosVencendo(null).map(l=>l.slug),...Object.entries(e.atend||{}).filter(([,a])=>a&&(a.res==="voltar"||a.res==="nao_estava")).map(([s])=>s)]);L=D.lojas.filter(l=>ret.has(l.slug)&&!arq.has(l.slug));}
-    else{L=D.lojas.filter(l=>l.zona===R.zona&&l.estrelas>=3&&!arq.has(l.slug)&&!feitas.has(l.slug));if(R.tipo==="zona-familia")L=L.filter(l=>R.familia==="mensalidade"?App.RAMOS_MENSAL.includes(l.setor):App.familiaDe(l.setor)===R.familia);}
+    else{L=D.lojas.filter(l=>l.zona===R.zona&&!l.avulso&&!arq.has(l.slug)&&!feitas.has(l.slug));
+      // filtro da rota (dono, 30/11): por estrela (1 a 5), por segmento (mercado e galho; entra qualquer estrela, das melhores para as piores) ou sem filtro (3 a 5 estrelas, como antes)
+      if(R.filtro==="estrela"){const es=new Set(estrelasF());L=L.filter(l=>es.has(l.estrelas));}
+      else if(R.filtro==="segmento")L=L.filter(l=>l.mercado===mercadoF()&&(!R.galho||l.galho===R.galho));
+      else L=L.filter(l=>l.estrelas>=3);
+      if(R.tipo==="zona-familia"&&R.filtro!=="segmento")L=L.filter(l=>R.familia==="mensalidade"?App.RAMOS_MENSAL.includes(l.setor):App.familiaDe(l.setor)===R.familia);}
     return L.sort((a,b)=>b.estrelas-a.estrelas||(a.dia||0)-(b.dia||0)||(a.ordem||0)-(b.ordem||0)).map(l=>({l,outra:outras[l.slug]||null}));}
   // ---- cabeçalho: dias com rota + escolher outro dia; etapas
   const AJ=["Escolha o tipo de rota, a zona e marque as lojas. O mapa mostra o melhor caminho.","Confira os logotipos. Toque nos errados; segure para pôr um à mão.","Peça o recorte de cada logotipo: antes e depois lado a lado.","Arrume a fila: arraste pelo ≡, tire lojas ou troque por outras perto.","Avise as lojas pelo WhatsApp que você vai passar.","Confira tudo e marque a rota como pronta."];
@@ -124,14 +131,25 @@ select.campo,input.campo{width:100%;font:inherit;font-size:16px;min-height:46px;
   const rodape=()=>ROD;
   function ligarCab(){const ps=$("#peSeguir");if(ps)ps.onclick=ev=>{ev.preventDefault();const alvo=$("#seguir")||$("#aceitar")||$("#seguir3")||$("#seguir5");if(alvo&&alvo.disabled){alert("Marque ao menos uma loja para seguir.");return;}if(alvo)alvo.click();else ir(etapa+1);};const od=$("#outroDia");if(od)od.onchange=()=>{if(od.value)location.href=`?d=${od.value}`;};}
 
+  // filtro da rota: sem filtro · estrelas · segmento. As contagens são da zona escolhida, sem as arquivadas e as já visitadas.
+  function filtroHTML(){const e=estado();const arq=new Set(e.arquivadas||[]);const feitas=new Set(e.feitas||[]);const Z=D.lojas.filter(l=>l.zona===R.zona&&!l.avulso&&!arq.has(l.slug)&&!feitas.has(l.slug));
+    const f=R.filtro||"";const es=new Set(estrelasF());const m=mercadoF();const nE=n=>Z.filter(l=>l.estrelas===n).length;const nM=k=>Z.filter(l=>l.mercado===k).length;const nG=g=>Z.filter(l=>l.mercado===m&&l.galho===g).length;
+    return `<label class="muted" style="font-size:13px">Filtro</label><div class="op"><button type="button" data-filtro="" class="${f===""?"on":""}">Sem filtro</button><button type="button" data-filtro="estrela" class="${f==="estrela"?"on":""}">Estrelas</button><button type="button" data-filtro="segmento" class="${f==="segmento"?"on":""}">Segmento</button></div>
+      ${f==="estrela"?`<div class="op">${[5,4,3,2,1].map(n=>`<button type="button" data-est="${n}" class="${es.has(n)?"on":""}">${n}★ · ${nE(n)}</button>`).join("")}</div><small class="muted" style="display:block;margin:-6px 0 0">Toque para ligar ou desligar cada estrela.</small>`:""}
+      ${f==="segmento"?`<div class="op">${Object.entries(App.MERCADOS).map(([k,M])=>`<button type="button" data-merc="${k}" class="${m===k?"on":""}">${M.nome} · ${nM(k)}</button>`).join("")}</div>
+        <div class="op"><button type="button" data-galho="" class="${R.galho?"":"on"}">Todos</button>${Object.entries(App.MERCADOS[m].galhos).map(([g,nm])=>`<button type="button" data-galho="${g}" class="${R.galho===g?"on":""}">${nm} · ${nG(g)}</button>`).join("")}</div>
+        <small class="muted" style="display:block;margin:-6px 0 0">Só lojas deste segmento, de qualquer estrela, das melhores para as piores. O segmento é sugerido pelo cadastro; confira na loja.</small>`:""}
+      ${f===""?`<small class="muted" style="display:block;margin:-6px 0 0">Lojas de 3 a 5 estrelas.</small>`:""}`;}
+
   // =============== 1 · LOJAS ===============
   function etapa1(){const C=candidatas();const sel=new Set(R.slugs);const naLista=new Set(C.map(x=>x.l.slug));const fora=R.slugs.filter(s=>!naLista.has(s)).map(L$).filter(Boolean);
-    const linha=(l,outra)=>{return `<label><input type="checkbox" data-s="${esc(l.slug)}" ${sel.has(l.slug)?"checked":""}><span class="mi" data-mi="${esc(l.slug)}"><i>…</i></span><span><b>${esc(nomeLoja(l.nome))}</b><small>${esc(setorNome(l.setor))} · ${esc((l.endereco||"").split(" · ")[0])}</small></span><span style="text-align:right">${estrelasHTML(l.estrelas||0)}${outra?`<br><span class="tag">na rota de ${esc(fmt(outra))}</span>`:""}</span></label>`;};
+    const linha=(l,outra)=>{return `<label><input type="checkbox" data-s="${esc(l.slug)}" ${sel.has(l.slug)?"checked":""}><span class="mi" data-mi="${esc(l.slug)}"><i>…</i></span><span><b>${esc(nomeLoja(l.nome))}</b><small>${esc(App.segmentoNome(l))} · ${esc((l.endereco||"").split(" · ")[0])}</small></span><span style="text-align:right">${estrelasHTML(l.estrelas||0)}${outra?`<br><span class="tag">na rota de ${esc(fmt(outra))}</span>`:""}</span></label>`;};
     $("#app").innerHTML=`${topo()}${cabecalho()}
     <section class="card"><h2>Tipo de rota</h2>
       <div class="op">${Object.entries(App.TIPOS_ROTA).map(([k,t])=>`<button type="button" data-tipo="${k}" class="${R.tipo===k?"on":""}">${t}</button>`).join("")}</div>
       ${R.tipo!=="retorno"?`<label class="muted" style="font-size:13px">Zona</label><select class="campo" id="zona">${zonas.map(z=>`<option value="${z}" ${z===R.zona?"selected":""}>${esc(D.zonas[z].nome)} · ${D.lojas.filter(l=>l.zona===z&&l.estrelas>=3).length} lojas 3–5★</option>`).join("")}</select>`:`<p class="muted" style="margin:0">Lojas que pediram para voltar e as que não estavam quando o vendedor passou.</p>`}
-      ${R.tipo==="zona-familia"?`<label class="muted" style="font-size:13px">Família</label><div class="op"><button type="button" data-fam="mensalidade" class="${R.familia==="mensalidade"?"on":""}">Mensalidade</button>${Object.entries(App.FAMILIAS).map(([k,f])=>`<button type="button" data-fam="${k}" class="${R.familia===k?"on":""}">${f.nome}</button>`).join("")}</div>${R.familia==="mensalidade"?`<small class="muted" style="display:block;margin:6px 0 0">Restaurantes, padarias, cafés, bares, salões, clínicas, academias e pet shops: onde cabe um serviço mensal.</small>`:""}`:""}
+      ${R.tipo==="zona-familia"&&R.filtro!=="segmento"?`<label class="muted" style="font-size:13px">Família</label><div class="op"><button type="button" data-fam="mensalidade" class="${R.familia==="mensalidade"?"on":""}">Mensalidade</button>${Object.entries(App.FAMILIAS).map(([k,f])=>`<button type="button" data-fam="${k}" class="${R.familia===k?"on":""}">${f.nome}</button>`).join("")}</div>${R.familia==="mensalidade"?`<small class="muted" style="display:block;margin:6px 0 0">Restaurantes, padarias, cafés, bares, salões, clínicas, academias e pet shops: onde cabe um serviço mensal.</small>`:""}`:""}
+      ${R.tipo!=="retorno"?filtroHTML():""}
     </section>
     ${(()=>{if(R.tipo==="retorno")return "";const rv=retornosVencendo(R.zona);const fora2=rv.filter(l=>!R.slugs.includes(l.slug));if(!rv.length)return "";const MOT=s=>((estado().voltas||{})[s]||{}).motivo||"retorno";
       return `<button type="button" class="ret-b" id="incRet" ${fora2.length?"":"disabled"}><b>${rv.length} retorno(s) vencem nesta zona até ${limVolta().slice(8,10)}/${limVolta().slice(5,7)}</b><small>${rv.slice(0,4).map(l=>`${esc(nomeLoja(l.nome))} (${esc(MOT(l.slug))})`).join(" · ")}${rv.length>4?" …":""}. ${fora2.length?"Toque para incluir na rota.":"Já estão na rota."}</small></button>`;})()}
@@ -168,6 +186,10 @@ select.campo,input.campo{width:100%;font:inherit;font-size:16px;min-height:46px;
     if(!window.__chg&&(window.__chg=1))document.addEventListener("change",ev=>{const i=ev.target.closest&&ev.target.closest("input[data-s]");if(!i)return;marca(i.dataset.s,i.checked);$$(`input[data-s="${i.dataset.s}"]`).forEach(x=>x.checked=i.checked);if(window.__aoMudar)window.__aoMudar();else{conta();salvaR();}});
     $$("[data-tipo]").forEach(b=>b.onclick=()=>{R.tipo=b.dataset.tipo;salvaR();etapa1();});
     $$("[data-fam]").forEach(b=>b.onclick=()=>{R.familia=b.dataset.fam;salvaR();etapa1();});
+    $$("[data-filtro]").forEach(b=>b.onclick=()=>{R.filtro=b.dataset.filtro;if(R.filtro==="estrela"&&!(R.estrelas||[]).length)R.estrelas=[5];if(R.filtro==="segmento"&&!R.mercado)R.mercado="alimentacao";salvaR();etapa1();});
+    $$("[data-est]").forEach(b=>b.onclick=()=>{const n=+b.dataset.est;let es=estrelasF();es=es.includes(n)?es.filter(x=>x!==n):es.concat(n);if(!es.length)es=[n];R.estrelas=es.sort((x,y)=>y-x);salvaR();etapa1();});
+    $$("[data-merc]").forEach(b=>b.onclick=()=>{R.mercado=b.dataset.merc;R.galho="";salvaR();etapa1();});
+    $$("[data-galho]").forEach(b=>b.onclick=()=>{R.galho=b.dataset.galho;salvaR();etapa1();});
     const z=$("#zona");if(z)z.onchange=()=>{R.zona=z.value;salvaR();etapa1();};
     $("#m35").onclick=()=>{const livres=C.filter(x=>!x.outra).map(x=>x.l.slug);const novas=livres.filter(s=>!R.slugs.includes(s)).slice(0,Math.max(0,35-R.slugs.length));R.slugs=caminho(R.slugs.concat(novas));salvaR();etapa1();};
     $("#limpa").onclick=()=>{if(R.slugs.length&&!confirm(`Tirar as ${R.slugs.length} lojas marcadas?`))return;R.slugs=[];R.pronta=false;salvaR();etapa1();};
