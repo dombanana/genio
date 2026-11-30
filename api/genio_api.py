@@ -566,6 +566,44 @@ def admin_interesse():
 def codigo_ok(c):
     return 4 <= len(c) <= 12 and all(ch in ALFA for ch in c)
 
+# ---------- limpeza dos testes (dono, 30/11): orçamentos, pedidos e atendimentos de todas as contas ----------
+# Só o administrador. GET mostra o que existe em cada conta; POST {"confirmar":"apagar"} guarda uma cópia no próprio
+# servidor (estado copia-limpeza-<data>) e esvazia sel (orçamentos), pedidos e atend. Rotas, histórico de visitas,
+# painéis do cliente, respostas da loja, logotipos e artes não são tocados.
+LIMPEZA_CAMPOS = ("sel", "pedidos", "atend")
+
+def limpeza_testes(apagar=False, por=None):
+    pasta = os.path.join(DADOS.RAIZ_DADOS, "estado"); contas = []; copia = {}
+    nomes = {}
+    try:
+        for c in admin_contas(): nomes[int(c.get("id"))] = c.get("nome") or c.get("email")
+    except Exception: pass
+    for arq in sorted(glob.glob(os.path.join(pasta, "dia*.json"))):
+        chave = os.path.basename(arq)[:-5]
+        m = re.match(r"^dia(?:-u(\d+))?$", chave)
+        if not m: continue
+        e = DADOS.estado_ler(chave) or {}
+        v = e.get("valor") if isinstance(e.get("valor"), dict) else {}
+        sel = v.get("sel") if isinstance(v.get("sel"), dict) else {}
+        ped = v.get("pedidos") if isinstance(v.get("pedidos"), dict) else {}
+        at = v.get("atend") if isinstance(v.get("atend"), dict) else {}
+        orc = sorted(k for k, x in sel.items() if isinstance(x, dict) and any(isinstance(i, dict) and (i.get("q") or 0) > 0 for i in x.values()))
+        contas.append({"chave": chave, "conta": nomes.get(int(m.group(1))) if m.group(1) else "(estado antigo, sem conta)", "por": e.get("por"),
+                       "orcamentos": orc, "selecoes": len(sel), "pedidos": sorted(ped.keys()), "atendimentos": sorted(at.keys())})
+        if apagar and (sel or ped or at):
+            copia[chave] = {k: v.get(k) for k in LIMPEZA_CAMPOS if k in v}
+            v2 = dict(v)
+            for k in LIMPEZA_CAMPOS:
+                if k in v2: v2[k] = {}
+            DADOS.estado_gravar(chave, v2, e.get("por"))
+    r = {"contas": contas, "apagado": False}
+    if apagar:
+        if copia:
+            nome = "copia-limpeza-" + time.strftime("%Y%m%d-%H%M%S")
+            DADOS.estado_gravar(nome, copia, por); r["copia"] = nome
+        r["apagado"] = True
+    return r
+
 # ---------- chaves de serviços externos (Places, Serper, Apify, ZapSign…) ----------
 CHAVES_ARQ = os.environ.get("GENIO_CHAVES", "/var/lib/genio/chaves.json")
 # ---------- captura de logotipo: imagens do site do cliente, busca de imagens e proxy ----------
@@ -1545,6 +1583,8 @@ class H(BaseHTTPRequestHandler):
                     return self._send(200, {"contas": admin_contas(), "planos": PLANOS})
                 if p == "/api/admin/disco":
                     return self._send(200, disco_uso())
+                if p == "/api/admin/limpeza-testes":   # só leitura: o que há de orçamento, pedido e atendimento em cada conta
+                    return self._send(200, limpeza_testes(False))
                 if p == "/api/admin/giv-gabaritos":   # andamento da cópia dos gabaritos PDF da GIV (api/giv_gabaritos.py)
                     try:
                         with open("/var/lib/genio/giv-gabaritos.json") as f:
@@ -2052,6 +2092,10 @@ class H(BaseHTTPRequestHandler):
                 if not eu or eu["papel"] != "admin":
                     return self._erro(403, "só o administrador")
                 parts = p.split("/")
+                if p == "/api/admin/limpeza-testes":
+                    if (d or {}).get("confirmar") != "apagar":
+                        return self._erro(400, "confirmação ausente")
+                    return self._send(200, limpeza_testes(True, eu.get("nome")))
                 if p == "/api/admin/contas":
                     r = admin_criar(d)
                     return self._send(200, r)
