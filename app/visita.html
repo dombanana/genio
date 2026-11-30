@@ -6,7 +6,7 @@
 <title>GênIO · Visita</title>
 <meta name="theme-color" content="#F1EEF8">
 <link rel="icon" href="../genio-favicon.png">
-<link rel="stylesheet" href="app.css?v=213e1994cc">
+<link rel="stylesheet" href="app.css?v=5507765e5f">
 <style>
 .rot h2 small,.rot h3{font-weight:500;color:var(--muted,#6B6578)}.rot h3{font-size:13px;text-transform:uppercase;letter-spacing:.04em;margin:14px 0 2px}
 .rest{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.rest span{font-size:13px;font-weight:600;padding:5px 10px;border-radius:999px;background:#F1EEF6;color:#8A849A}.rest span.on{background:#FFF4D6;color:#8A5A00}
@@ -50,10 +50,10 @@
 </head>
 <body>
 <div class="w" id="app"></div>
-<script src="app.js?v=213e1994cc"></script>
-<script src="roteiros.js?v=213e1994cc"></script>
-<script src="qr.js?v=213e1994cc"></script>
-<script src="../pdfmini.js?v=213e1994cc"></script>
+<script src="app.js?v=5507765e5f"></script>
+<script src="roteiros.js?v=5507765e5f"></script>
+<script src="qr.js?v=5507765e5f"></script>
+<script src="../pdfmini.js?v=5507765e5f"></script>
 <script>
 (async()=>{
   const {$,$$,esc,qs,sessao,dados,ficha,estrelasHTML,estado,salvar,nav,topo,voltar,setorNome,nomeLoja,telFmt,cliente,gravarCliente,classificar,definirCliente,menuLongo,ligarLongo,ZONA,entradas,ligarEntradas,abrirLogotipo,logoPrincipal,removerLogo}=App;
@@ -127,13 +127,13 @@
       <h3>O que você vê <small>· responda sozinho</small></h3>${bloco(V,99)}
       <h3>Pergunte a quem estiver atendendo <small>· dono ou funcionário</small></h3>${bloco(A,3)}
       ${n<P.length?`<button type="button" class="btn sec" id="rotParar" style="margin-top:12px;min-height:44px">A pessoa ficou ocupada · fechar por aqui e voltar depois</button>`:`<p class="chip ok" style="margin-top:12px">✓ Todas respondidas</p>`}</section>`;}
-  // prévia antes das perguntas: mostrar o que dá para fazer; o tapete no chão da loja é o que mais impressiona
-  function rotPreviaHTML(){const q=`l=${encodeURIComponent(slug)}`;const viu=(c.pesquisa||{}).rotPrevia;
-    return `<section class="card rot" data-pe="1" id="rotPrevia"><h2>Mostre primeiro <small>· antes de perguntar</small></h2>
-      <p class="muted" style="margin:2px 0 10px">Comece mostrando o que dá para fazer com a marca da casa. Só depois vá para as perguntas.</p>
-      <a class="btn" id="rotVerTapete" href="capacho.html?${q}&n=${encodeURIComponent(nome)}&ver=1&de=play" style="min-height:52px;text-decoration:none;display:grid;place-items:center">📷 Tapete no chão da loja, em realidade aumentada</a>
-      <a class="btn sec" href="#prodsP" id="rotVerProds" style="min-height:44px;margin-top:8px;text-decoration:none;display:grid;place-items:center">A marca aplicada nos produtos ↓</a>
-      ${viu?`<p class="chip ok" style="margin-top:10px">✓ Prévia mostrada em ${new Date(viu).toLocaleDateString("pt-BR")}</p>`:""}</section>`;}
+  // antes de qualquer pergunta, o capacho: é o que impressiona (dono, 30/11). Aparece desde a primeira tela; na Apresentação volta só se ainda não foi mostrado.
+  function rotPreviaHTML(pe){const q=`l=${encodeURIComponent(slug)}`;const viu=(c.pesquisa||{}).rotPrevia;const a=(c.artes||{}).capacho;const img=a&&(a.contexto||a.png);
+    return `<section class="card rot" data-pe="${pe}" id="rotPrevia${pe}"><h2>Comece pelo capacho <small>· antes de qualquer pergunta</small></h2>
+      ${img?`<img src="${esc(img)}" alt="" style="width:100%;max-height:220px;object-fit:contain;border-radius:12px;background:#F2ECFB;margin:6px 0 10px">`:""}
+      <p class="muted" style="margin:2px 0 10px">Mostre o capacho com a marca da casa no chão da loja. É o que impressiona. As perguntas vêm depois.</p>
+      <a class="btn" data-rot-tapete href="capacho.html?${q}&n=${encodeURIComponent(nome)}&ver=1${modo==="play"?"&de=play":""}" style="min-height:56px;text-decoration:none;display:grid;place-items:center;font-size:17px">📷 Ver o capacho no chão da loja</a>
+      ${viu?`<p class="chip ok" style="margin-top:10px">✓ Capacho mostrado em ${new Date(viu).toLocaleDateString("pt-BR")}</p>`:""}</section>`;}
   function rotSolHTML(R){const M=Roteiros.montar(l.galho,R);const S=(estado().sel||{})[slug]||{};const q=`l=${encodeURIComponent(slug)}${modo==="play"?"&de=play":""}`;
     const naSel=x=>x.srv?(x.srv==="mostraai"&&!!App.selMostrai(S)):Object.keys(S).some(k=>k.indexOf("giv-"+x.s+"--")===0&&S[k]&&S[k].q>0);
     const item=x=>x.srv?`<div class="ri"><div><b>${esc(x.t)}</b><small>${esc(x.nota||"")}</small></div>${x.srv==="mostraai"?`<a class="add ${naSel(x)?"ok":""}" href="produtos.html?${q}&g=mostraai" aria-label="Abrir o Mostraí">${naSel(x)?"✓":"+"}</a>`:`<span class="em">em breve</span>`}</div>`
@@ -147,7 +147,7 @@
       ${resto.length?`<details class="rmais" style="margin-top:8px"><summary>Outras soluções (${resto.length})</summary>${resto.map((s,i)=>sol(s,sub.length+i,false,false)).join("")}</details>`:""}
       ${M.fora.length?`<p class="muted" style="margin:8px 0 0">Não cabe nesta loja: ${M.fora.map(s=>esc(s.nome)).join(" · ")}.</p>`:""}</section>`;}
   function rotLojaHTML(){if(!temRot()){return l.mercado==="alimentacao"&&window.Roteiros?`<section class="card rot" data-pe="0" id="rotLeitura"><h2>Leitura da loja</h2>${rotTipoHTML()}<p class="muted" style="margin:8px 0 0">A rota dentro da loja existe hoje para lanchonete.</p></section>`:"";}
-    const R=Roteiros.respostas(l,c);return rotLeituraHTML(R)+(modo==="play"?rotPreviaHTML():"")+rotPergHTML(R)+rotSolHTML(R);}
+    const R=Roteiros.respostas(l,c);return rotPreviaHTML(0)+rotLeituraHTML(R)+(modo!=="play"||(c.pesquisa||{}).rotPrevia?"":rotPreviaHTML(1))+rotPergHTML(R)+rotSolHTML(R);}
   // preço da peça indicada: lido do catálogo do GênIO só para o que está aberto na tela
   const _rotCat={};
   async function rotPrecos(){for(const sp of $$(".rs[open]>.ri [data-pr]").concat($$(".rs[open] .rmais[open] [data-pr]"))){if(sp.dataset.ok)continue;sp.dataset.ok="1";const [sl,v]=sp.dataset.pr.split("|");if(!v)continue;
@@ -156,12 +156,12 @@
   document.addEventListener("toggle",ev=>{if(ev.target.matches&&ev.target.matches(".rs,.rmais"))rotPrecos();},true);
   let _rotFila=Promise.resolve();
   function rotGravar(mud){_rotFila=_rotFila.then(async()=>{const f=await cliente(l);f.pesquisa={...(f.pesquisa||{}),...mud(f.pesquisa||{}),em:new Date().toISOString()};await gravarCliente(f);c=f;}).catch(()=>{});}
-  function rotRedesenha(){const y=scrollY;["rotLeitura","rotPrevia","rotPerg","rotSol"].forEach(id=>{const el=document.getElementById(id);if(el)el.remove();});
+  function rotRedesenha(){const y=scrollY;["rotPrevia0","rotLeitura","rotPrevia1","rotPerg","rotSol"].forEach(id=>{const el=document.getElementById(id);if(el)el.remove();});
     const ancora=document.getElementById("rotAncora");if(ancora){ancora.insertAdjacentHTML("afterend",rotLojaHTML());if(modo==="play")mostrarEtapa();rotPrecos();}scrollTo(0,y);}
   document.addEventListener("click",ev=>{const b=ev.target.closest&&ev.target.closest("[data-rq] [data-rv]");if(b){const id=b.closest("[data-rq]").dataset.rq;const rot={...(((c.pesquisa||{}).rot)||{})};
       if(rot[id]===b.dataset.rv)delete rot[id];else rot[id]=b.dataset.rv;delete rotAbertas[id];c.pesquisa={...(c.pesquisa||{}),rot};rotRedesenha();rotGravar(()=>({rot}));return;}
     const ra=ev.target.closest&&ev.target.closest("[data-rabre]");if(ra){rotAbertas[ra.dataset.rabre]=true;rotRedesenha();return;}
-    if(ev.target.closest&&ev.target.closest("#rotVerTapete")){const rotPrevia=new Date().toISOString();c.pesquisa={...(c.pesquisa||{}),rotPrevia};rotGravar(()=>({rotPrevia}));return;}
+    if(ev.target.closest&&ev.target.closest("[data-rot-tapete]")){const rotPrevia=new Date().toISOString();c.pesquisa={...(c.pesquisa||{}),rotPrevia};rotGravar(()=>({rotPrevia}));return;}
     if(ev.target.closest&&ev.target.closest("#rotVerProds")){ev.preventDefault();const el=document.getElementById("prodsP");if(el)el.scrollIntoView({behavior:"smooth",block:"start"});return;}
     // a pessoa ficou ocupada: fecha onde deu (o que já foi respondido está guardado) e leva à Saída para marcar a volta
     if(ev.target.closest&&ev.target.closest("#rotParar")){const P=Roteiros.visiveis(l.galho,Roteiros.respostas(l,c)).filter(q=>q.c!=="s");const resp=(c.pesquisa||{}).rot||{};const rotPausa={em:new Date().toISOString(),n:P.filter(q=>resp[q.id]).length,de:P.length};
@@ -194,7 +194,7 @@
   const selP=()=>((estado().sel||{})[slug])||{};const nSelP=()=>Object.entries(selP()).filter(([k,v])=>v&&v.q>0&&((c.artes||{})[k]||App.ehServico(k))).length;
   function filaHTML(){const f=filaP();const X=Rp();const i=f.indexOf(slug);const x=App.dataCurta(diaP);
     return `<div class="passos fila-p"><div class="t"><span>${diaP===App.hojeISO()?"Rota de hoje":`Rota de ${x.sem} ${x.dia}/${x.mes}`} · loja ${i+1} de ${f.length}</span><b>${f.filter(s=>X.res[s]).length} feita(s)</b></div><ol>${f.map(s=>`<li class="${X.res[s]?"ok":s===slug?"agora":""}"></li>`).join("")}</ol></div>`;}
-  let KIT14=null;App.carregarScript("kits14.js?v=213e1994cc").then(()=>{KIT14=window.Kits14;if(modo==="play"&&ETL===1){const y=scrollY;render();scrollTo(0,y);}}).catch(()=>{});
+  let KIT14=null;App.carregarScript("kits14.js?v=5507765e5f").then(()=>{KIT14=window.Kits14;if(modo==="play"&&ETL===1){const y=scrollY;render();scrollTo(0,y);}}).catch(()=>{});
   const kGrupo="grupo-"+slug;let GRUPO_AB=(()=>{try{return sessionStorage.getItem(kGrupo)||"";}catch(e){return "";}})();  // começa com os 5 fechados: todos à vista, com o mesmo peso
   const qsL=`l=${encodeURIComponent(slug)}`;
   function conteudoGrupo(g){const S=selP();
@@ -328,7 +328,7 @@
     $("#app").innerHTML=`${topo()}${modo==="play"?BL.topo+filaHTML():voltar("index.html","Rota")}
     <div class="cab"><div><h1 style="margin-bottom:2px">${esc(nome)}${l.avulso?` <button type="button" id="edAvulso" class="btn sec sm" style="width:auto;min-height:32px;padding:0 10px;font-size:13px;vertical-align:middle">✎</button>`:""}</h1><p class="sub">${esc(setorNome(l.setor))} · <a href="${l.maps||(l.place_id?`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((l.endereco||l.nome)+", São Paulo")}&query_place_id=${encodeURIComponent(l.place_id)}`:(l.lat&&l.lng?`https://www.google.com/maps/search/?api=1&query=${l.lat},${l.lng}`:`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((l.endereco||l.nome)+", São Paulo")}`))}" target="_blank" rel="noopener" style="color:var(--marca);text-decoration:underline;text-underline-offset:3px">📍 ${esc(l.endereco||"ver no mapa")}</a></p></div><div style="padding-top:8px">${estrelasHTML(l.estrelas)}</div></div>
     ${modo==="play"?BL.titulo+`<div data-pe="0" class="grade-nb">${Rp().chegou[slug]?`<span class="chip ok" style="grid-column:1/-1">✓ Chegada marcada · atendimento correndo</span>`:`<button class="btn" type="button" data-play="cheguei">${App.nb("1.1","📍 Cheguei")}</button><button class="btn sec" type="button" data-play="naoAqui" style="background:#FBEBEB;color:#B42318">${App.nb("1.2","Não estava")}</button>`}</div>`+(ETL===2?orcPlayHTML():ETL===3?fechPlayHTML():ETL===4?saidaPlayHTML():""):""}
-    <span id="rotAncora" data-pe="sempre" hidden></span>${modo==="visita"||modo==="play"?rotLojaHTML():""}
+    <span id="rotAncora" data-pe="sempre" hidden></span>${rotLojaHTML()}
     ${passosHTML()}
     ${modo==="visita"||modo==="play"?atendHTML():""}
     ${modo==="play"?prodsPlayHTML():(()=>{const prod=(c.produtos||[])[0];const capa=fach?[fach,"Fachada"]:prod?[abs(prod.src),"Produto · sem fachada"]:logo?[logo,"Logotipo · sem fachada"]:null;
